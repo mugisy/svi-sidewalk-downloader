@@ -1,0 +1,748 @@
+<!DOCTYPE html><html lang="en"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidewalk Pavement Image Downloader</title>
+<!-- JSZip bundles all downloaded images into one ZIP file -->
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f8; --panel:#fff; --border:#d9dee3; --text:#1f2933; --muted:#616e7c;
+    --accent:#1a73e8; --accent-d:#1558b0; --ok:#188038; --warn:#b06000; --err:#c5221f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
+  header{background:#202124;color:#fff;padding:14px 24px}
+  header h1{margin:0;font-size:1.3rem}
+  header p{margin:4px 0 0;color:#bdc1c6;font-size:.9rem}
+  .layout{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:20px;padding:20px;max-width:1500px;margin:auto}
+  @media (max-width:900px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .right{display:flex;flex-direction:column;gap:16px;min-width:0}
+  fieldset{border:none;border-top:1px solid var(--border);margin:0;padding:12px 0 8px}
+  fieldset:first-of-type{border-top:none;padding-top:0}
+  legend{font-weight:600;color:var(--accent-d);padding-right:8px}
+  label{display:block;font-size:.88rem;font-weight:500;margin:10px 0 4px}
+  .hint{font-size:.8rem;color:var(--muted);margin:4px 0 0}
+  input[type=text],input[type=password],input[type=number]{
+    width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:.95rem;background:#fff}
+  input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  input:disabled{background:#f1f3f4}
+  .row{display:flex;gap:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  label.check{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+  label.check input{margin-top:3px}
+  button{font:inherit;border-radius:6px;border:1px solid var(--border);background:#fff;padding:8px 14px;cursor:pointer}
+  button:hover:not(:disabled){background:#f1f3f4}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:hover:not(:disabled){background:var(--accent-d)}
+  button.danger{color:var(--err);border-color:var(--err)}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .error{color:var(--err);font-size:.88rem;margin-top:10px;min-height:1em;white-space:pre-line}
+  #map{height:380px;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .stat{background:#f8f9fa;border-radius:8px;padding:10px}
+  .stat b{display:block;font-size:1.3rem}
+  .stat span{font-size:.8rem;color:var(--muted)}
+  .progress{height:10px;background:#e8eaed;border-radius:5px;overflow:hidden;margin:6px 0}
+  .progress > div{height:100%;width:0;background:var(--accent);transition:width .2s}
+  #progressText{font-size:.85rem;color:var(--muted)}
+  #log{height:200px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:.78rem;background:#202124;color:#e8eaed;border-radius:8px;padding:8px;margin-top:8px}
+  #log .warn{color:#fdd663} #log .err{color:#f28b82} #log .ok{color:#81c995}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:8px}
+  .gallery figure{margin:0;background:#f8f9fa;border-radius:6px;overflow:hidden}
+  .gallery img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+  .gallery figcaption{font-size:.68rem;padding:4px;word-break:break-all;color:var(--muted)}
+  h2{font-size:1rem;margin:0 0 6px}
+  .legend-dots{font-size:.8rem;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+  dialog{border:none;border-radius:10px;padding:20px;max-width:480px;width:92%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+  dialog::backdrop{background:rgba(0,0,0,.4)}
+  dialog table{width:100%;border-collapse:collapse;font-size:.88rem;margin:10px 0}
+  dialog td{padding:5px 6px;border-bottom:1px solid var(--border);vertical-align:top}
+  dialog td:first-child{color:var(--muted);white-space:nowrap}
+  .note{background:#fef7e0;border:1px solid #f9e0a2;border-radius:6px;padding:8px 10px;font-size:.82rem}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Sidewalk Pavement Image Downloader</h1>
+  <p>Downloads Google Street View images of the footpath, 90° West and East of the walking direction, along a walking route.</p>
+</header>
+
+<main class="layout">
+  <!-- ================= SETTINGS FORM ================= -->
+  <form id="settingsForm" class="panel" novalidate="">
+    <fieldset>
+      <legend>Authentication</legend>
+      <label for="apiKey">Google Maps API key</label>
+      <div class="row">
+        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+        <button type="button" id="toggleKey">Show</button>
+      </div>
+      <p class="hint">Needs: Maps JavaScript API, Routes API (or legacy Directions API), Street View Static API.</p>
+      <label class="check"><input type="checkbox" id="rememberKey"> Remember key in this browser</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Route</legend>
+      <label for="origin">Origin (start point)</label>
+      <input id="origin" type="text" placeholder="22.3736126,114.2612061">
+      <label for="destination">Destination (end point)</label>
+      <input id="destination" type="text" placeholder="22.3736207,114.2609948">
+      <p class="hint">Enter coordinates as <code>lat,lon</code> or a text address.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Sampling</legend>
+      <div class="grid2">
+        <div>
+          <label for="stepM">Interval (metres)</label>
+          <input id="stepM" type="number" min="1" step="any" value="10">
+        </div>
+        <div>
+          <label for="radius">Search radius (m)</label>
+          <input id="radius" type="number" min="1" max="1000" step="1" value="50">
+        </div>
+      </div>
+      <p class="hint">Search radius = how far from each sample point to look for a panorama.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Camera</legend>
+      <label for="pitch">Pitch (°)</label>
+      <input id="pitch" type="text" value="-30">
+      <p class="hint">−90 to 90 (negative = looking down). One value or a list, e.g. <code>-30, -15, 5</code></p>
+      <label for="fov">Field of view (°)</label>
+      <input id="fov" type="text" value="60">
+      <p class="hint">10 to 120. One value or a list, e.g. <code>60, 90</code></p>
+      <div class="grid2">
+        <div>
+          <label for="imgW">Width (px)</label>
+          <input id="imgW" type="number" min="1" max="640" value="640">
+        </div>
+        <div>
+          <label for="imgH">Height (px)</label>
+          <input id="imgH" type="number" min="1" max="640" value="640">
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="googleOnly"> Google-captured imagery only (skip user-uploaded photo spheres)</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Output</legend>
+      <label for="outputDir">Folder name (inside the ZIP)</label>
+      <input id="outputDir" type="text" value="sidewalk_pavement">
+    </fieldset>
+
+    <div class="error" id="formError" role="alert"></div>
+
+    <div class="actions">
+      <button type="button" id="btnPreview">Preview route</button>
+      <button type="button" id="btnStart" class="primary">Start download</button>
+      <button type="button" id="btnCancel" class="danger" disabled="">Cancel</button>
+    </div>
+  </form>
+
+  <!-- ================= RESULTS ================= -->
+  <section class="right">
+    <div id="map" class="panel">Map preview appears here after you click “Preview route”.</div>
+    <div class="legend-dots">
+      <span><i class="dot" style="background:#9aa0a6"></i>Sample point</span>
+      <span><i class="dot" style="background:#188038"></i>Images saved</span>
+      <span><i class="dot" style="background:#f9ab00"></i>Duplicate panorama</span>
+      <span><i class="dot" style="background:#d93025"></i>No panorama</span>
+    </div>
+
+    <div class="panel">
+      <div class="stats">
+        <div class="stat"><b id="sRoute">–</b><span>Route length</span></div>
+        <div class="stat"><b id="sSamples">–</b><span>Sample points</span></div>
+        <div class="stat"><b id="sMax">–</b><span>Max images (estimate)</span></div>
+        <div class="stat"><b id="sSaved">0</b><span>Saved</span></div>
+        <div class="stat"><b id="sSkipped">0</b><span>Duplicate panoramas</span></div>
+        <div class="stat"><b id="sFailed">0</b><span>Failed</span></div>
+      </div>
+      <div class="progress"><div id="progressBar"></div></div>
+      <div id="progressText">Idle.</div>
+      <div id="log" aria-live="polite"></div>
+      <div class="actions">
+        <button type="button" id="btnZip" class="primary" disabled="">Download ZIP</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Downloaded images</h2>
+      <div id="galleryNote" class="hint">Thumbnails appear here as images download.</div>
+      <div class="gallery" id="gallery"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= CONFIRM DIALOG ================= -->
+<dialog id="confirmDialog">
+  <h2>Review your settings</h2>
+  <table id="confirmTable"></table>
+  <p class="note" id="confirmNote"></p>
+  <div class="actions" style="justify-content:flex-end">
+    <button type="button" id="dlgNo">Go back</button>
+    <button type="button" id="dlgYes" class="primary">Proceed</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ *
+ * Constants
+ * ------------------------------------------------------------------ */
+const EARTH_RADIUS_M = 6371000;
+const SIDEWALK_OFFSETS = { West: -90, East: 90 };
+const STREETVIEW_IMAGE_URL = "https://maps.googleapis.com/maps/api/streetview";
+const MAX_THUMBS = 300;
+
+const $ = id => document.getElementById(id);
+
+/* ------------------------------------------------------------------ *
+ * State
+ * ------------------------------------------------------------------ */
+let mapsPromise = null, mapsKey = null, authFailed = false;
+let map = null, overlays = [], sampleCircles = [];
+let preview = null;            // { cacheKey, route, samples, lengthM }
+let cancelRequested = false;
+let lastZip = null;            // { blob, name }
+let thumbCount = 0;
+
+/* ------------------------------------------------------------------ *
+ * Geometry helpers (ported from the Python code)
+ * ------------------------------------------------------------------ */
+const rad = d => d * Math.PI / 180;
+const deg = r => r * 180 / Math.PI;
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const p1 = rad(lat1), p2 = rad(lat2), dp = rad(lat2 - lat1), dl = rad(lon2 - lon1);
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function bearing(lat1, lon1, lat2, lon2) {
+  const p1 = rad(lat1), p2 = rad(lat2), dl = rad(lon2 - lon1);
+  const x = Math.sin(dl) * Math.cos(p2);
+  const y = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return (deg(Math.atan2(x, y)) + 360) % 360;
+}
+
+function* interpolateSegment(lat1, lon1, lat2, lon2, stepM) {
+  const steps = Math.floor(haversine(lat1, lon1, lat2, lon2) / stepM);
+  for (let i = 0; i <= steps; i++) {
+    const f = i / Math.max(steps, 1);
+    yield [lat1 + (lat2 - lat1) * f, lon1 + (lon2 - lon1) * f];
+  }
+}
+
+function buildSamples(route, stepM) {
+  const samples = [];
+  for (let i = 0; i < route.length - 1; i++) {
+    const [la1, lo1] = route[i], [la2, lo2] = route[i + 1];
+    const brg = bearing(la1, lo1, la2, lo2);
+    for (const [lat, lon] of interpolateSegment(la1, lo1, la2, lo2, stepM)) {
+      samples.push({ lat, lon, brg });
+    }
+  }
+  return samples;
+}
+
+function routeLength(route) {
+  let d = 0;
+  for (let i = 0; i < route.length - 1; i++) d += haversine(...route[i], ...route[i + 1]);
+  return d;
+}
+
+/* ------------------------------------------------------------------ *
+ * UI helpers
+ * ------------------------------------------------------------------ */
+function log(msg, level = "info") {
+  const box = $("log");
+  const line = document.createElement("div");
+  line.className = level;
+  line.textContent = msg;
+  box.appendChild(line);
+  while (box.childNodes.length > 1500) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setProgress(done, total, text) {
+  $("progressBar").style.width = total ? `${(100 * done / total).toFixed(1)}%` : "0";
+  $("progressText").textContent = text;
+}
+
+function setBusy(busy) {
+  ["btnPreview", "btnStart"].forEach(id => $(id).disabled = busy);
+  $("btnCancel").disabled = !busy;
+  document.querySelectorAll("#settingsForm input").forEach(el => el.disabled = busy);
+}
+
+function showError(msg) { $("formError").textContent = msg || ""; }
+
+function addThumb(src, name) {
+  if (thumbCount >= MAX_THUMBS) {
+    if (thumbCount === MAX_THUMBS) $("galleryNote").textContent =
+      `Showing the first ${MAX_THUMBS} thumbnails. All images are still included in the ZIP.`;
+    thumbCount++;
+    return;
+  }
+  thumbCount++;
+  $("galleryNote").textContent = "";
+  const fig = document.createElement("figure");
+  const a = document.createElement("a");
+  a.href = src; a.target = "_blank"; a.rel = "noopener";
+  const img = document.createElement("img");
+  img.src = src; img.alt = name; img.loading = "lazy";
+  a.appendChild(img);
+  const cap = document.createElement("figcaption");
+  cap.textContent = name;
+  fig.append(a, cap);
+  $("gallery").appendChild(fig);
+}
+
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/* ------------------------------------------------------------------ *
+ * Settings parsing & validation
+ * ------------------------------------------------------------------ */
+function parseIntList(raw, def, min, max, label) {
+  raw = raw.trim();
+  if (!raw) return [def];
+  const parts = raw.replace(/^\[+|\]+$/g, "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!parts.length) throw new Error(`${label}: enter at least one value.`);
+  return parts.map(p => {
+    const n = Number(p);
+    if (!Number.isFinite(n)) throw new Error(`${label}: '${p}' is not a valid number.`);
+    const v = Math.trunc(n);
+    if (v < min || v > max) throw new Error(`${label}: value ${v} must be between ${min} and ${max}.`);
+    return v;
+  });
+}
+
+function numberField(id, label, min, max, def) {
+  const raw = $(id).value.trim();
+  const v = raw === "" ? def : Number(raw);
+  if (!Number.isFinite(v)) throw new Error(`${label}: not a valid number.`);
+  if (min !== null && v < min) throw new Error(`${label}: must be ≥ ${min}.`);
+  if (max !== null && v > max) throw new Error(`${label}: must be ≤ ${max}.`);
+  return v;
+}
+
+function readSettings() {
+  const apiKey = $("apiKey").value.trim();
+  const origin = $("origin").value.trim();
+  const destination = $("destination").value.trim();
+  if (!apiKey) throw new Error("Please enter your Google Maps API key.");
+  if (!origin) throw new Error("Please enter an origin.");
+  if (!destination) throw new Error("Please enter a destination.");
+  const outputDir = ($("outputDir").value.trim() || "sidewalk_pavement").replace(/[\\/:*?"<>|]+/g, "_");
+  return {
+    apiKey, origin, destination, outputDir,
+    stepM:  numberField("stepM", "Sampling interval", 1, null, 10),
+    radius: Math.round(numberField("radius", "Search radius", 1, 1000, 50)),
+    width:  Math.round(numberField("imgW", "Width", 1, 640, 640)),
+    height: Math.round(numberField("imgH", "Height", 1, 640, 640)),
+    pitches: parseIntList($("pitch").value, -30, -90, 90, "Pitch"),
+    fovs:    parseIntList($("fov").value, 60, 10, 120, "Field of view"),
+    googleOnly: $("googleOnly").checked,
+  };
+}
+
+function parseLatLng(str) {
+  const m = str.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (m) {
+    const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+  }
+  return str; // treat as address
+}
+
+/* ------------------------------------------------------------------ *
+ * Google Maps JavaScript API loading
+ * ------------------------------------------------------------------ */
+window.gm_authFailure = () => {
+  authFailed = true;
+  log("Google rejected the API key (auth failure). Check the key, enabled APIs, billing and referrer restrictions, then reload the page.", "err");
+  showError("API key was rejected by Google. Fix the key and reload the page.");
+};
+
+function loadMaps(key) {
+  if (mapsPromise) {
+    if (key !== mapsKey) return Promise.reject(new Error(
+      "The Maps API is already loaded with a different key. Reload the page to use a new key."));
+    return mapsPromise;
+  }
+  mapsKey = key;
+  mapsPromise = new Promise((resolve, reject) => {
+    window.__gmReady = () => resolve();
+    const s = document.createElement("script");
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}` +
+            `&v=weekly&loading=async&callback=__gmReady`;
+    s.async = true;
+    s.onerror = () => reject(new Error("Could not load the Google Maps JavaScript API (network problem?)."));
+    document.head.appendChild(s);
+  });
+  return mapsPromise;
+}
+
+const toPair = p => [
+  typeof p.lat === "function" ? p.lat() : p.lat,
+  typeof p.lng === "function" ? p.lng() : p.lng,
+];
+
+async function fetchRoute(origin, destination) {
+  const lib = await google.maps.importLibrary("routes");
+  const o = parseLatLng(origin), d = parseLatLng(destination);
+
+  // 1) New Route class (Routes API)
+  if (lib.Route && lib.Route.computeRoutes) {
+    try {
+      const { routes } = await lib.Route.computeRoutes({
+        origin: o, destination: d, travelMode: "WALKING", fields: ["path"],
+      });
+      if (routes && routes.length && routes[0].path && routes[0].path.length) {
+        return routes[0].path.map(toPair);
+      }
+      log("Routes API returned no walking route; trying legacy Directions service…", "warn");
+    } catch (e) {
+      log(`Routes API failed (${e.message || e}); trying legacy Directions service…`, "warn");
+    }
+  }
+
+  // 2) Legacy DirectionsService fallback
+  const ds = new lib.DirectionsService();
+  const res = await ds.route({ origin: o, destination: d, travelMode: google.maps.TravelMode.WALKING });
+  if (!res.routes || !res.routes.length) throw new Error("No walking route found.");
+  return res.routes[0].overview_path.map(toPair);
+}
+
+/* ------------------------------------------------------------------ *
+ * Map drawing
+ * ------------------------------------------------------------------ */
+async function drawRoute(route, samples) {
+  const { Map, Polyline, Circle } = await google.maps.importLibrary("maps");
+  if (!map) {
+    $("map").textContent = "";
+    map = new Map($("map"), {
+      center: { lat: route[0][0], lng: route[0][1] }, zoom: 17,
+      streetViewControl: false, mapTypeControl: true, fullscreenControl: true,
+    });
+  }
+  overlays.forEach(o => o.setMap(null));
+  overlays = []; sampleCircles = [];
+
+  const path = route.map(([lat, lng]) => ({ lat, lng }));
+  overlays.push(new Polyline({ map, path, strokeColor: "#1a73e8", strokeWeight: 4, strokeOpacity: .8 }));
+
+  const r = Math.max(1.5, Math.min(6, preview ? preview.stepM / 4 : 2));
+  for (const s of samples) {
+    const c = new Circle({
+      map, center: { lat: s.lat, lng: s.lon }, radius: r,
+      strokeWeight: 0, fillColor: "#9aa0a6", fillOpacity: .9,
+    });
+    sampleCircles.push(c); overlays.push(c);
+  }
+  const bounds = new google.maps.LatLngBounds();
+  path.forEach(p => bounds.extend(p));
+  map.fitBounds(bounds, 40);
+}
+
+function colorSample(i, color) {
+  const c = sampleCircles[i];
+  if (c) c.setOptions({ fillColor: color });
+}
+
+/* ------------------------------------------------------------------ *
+ * Preview (route + sample points)
+ * ------------------------------------------------------------------ */
+async function ensurePreview(s) {
+  const cacheKey = [s.apiKey, s.origin, s.destination, s.stepM].join("|");
+  if (preview && preview.cacheKey === cacheKey) return preview;
+
+  log(`[1/3] Fetching walking route: '${s.origin}' → '${s.destination}'`);
+  await loadMaps(s.apiKey);
+  if (authFailed) throw new Error("API key was rejected by Google.");
+  const route = await fetchRoute(s.origin, s.destination);
+  log(`      Route decoded: ${route.length} waypoint(s)`);
+
+  log(`[2/3] Sampling route every ${s.stepM} m …`);
+  const samples = buildSamples(route, s.stepM);
+  log(`      ${samples.length} sample point(s) generated`);
+
+  preview = { cacheKey, route, samples, lengthM: routeLength(route), stepM: s.stepM };
+  await drawRoute(route, samples);
+  return preview;
+}
+
+function updatePreviewStats(s, pv) {
+  $("sRoute").textContent = pv.lengthM >= 1000 ? `${(pv.lengthM / 1000).toFixed(2)} km` : `${pv.lengthM.toFixed(0)} m`;
+  $("sSamples").textContent = pv.samples.length;
+  $("sMax").textContent = pv.samples.length * 2 * s.pitches.length * s.fovs.length;
+}
+
+async function onPreview() {
+  showError("");
+  let s;
+  try { s = readSettings(); } catch (e) { showError(e.message); return; }
+  persistKey(s.apiKey);
+  setBusy(true);
+  try {
+    const pv = await ensurePreview(s);
+    updatePreviewStats(s, pv);
+    setProgress(0, 1, "Route ready. Click “Start download” to begin.");
+  } catch (e) {
+    showError(e.message || String(e));
+    log(`ERROR: ${e.message || e}`, "err");
+  } finally { setBusy(false); }
+}
+
+/* ------------------------------------------------------------------ *
+ * Confirm dialog (equivalent of the Python _confirm())
+ * ------------------------------------------------------------------ */
+function confirmSettings(s, pv) {
+  const rows = {
+    "API key": "•".repeat(8) + s.apiKey.slice(-4),
+    "Origin": s.origin,
+    "Destination": s.destination,
+    "Interval": `${s.stepM} m`,
+    "Search radius": `${s.radius} m`,
+    "Pitch": s.pitches.join(", "),
+    "Field of view": s.fovs.join(", "),
+    "Image size": `${s.width}×${s.height}`,
+    "Imagery": s.googleOnly ? "Google-captured only" : "All (incl. user photo spheres)",
+    "Output folder": s.outputDir,
+    "Sample points": pv.samples.length,
+  };
+  const tbl = $("confirmTable");
+  tbl.innerHTML = "";
+  for (const [k, v] of Object.entries(rows)) {
+    const tr = tbl.insertRow();
+    tr.insertCell().textContent = k;
+    tr.insertCell().textContent = String(v);
+  }
+  const maxImgs = pv.samples.length * 2 * s.pitches.length * s.fovs.length;
+  $("confirmNote").textContent =
+    `Up to ${maxImgs} Street View Static image request(s) will be made (usually fewer, because ` +
+    `duplicate panoramas are skipped). These may be billed to your Google Cloud account.`;
+
+  return new Promise(resolve => {
+    const dlg = $("confirmDialog");
+    const done = v => { dlg.close(); $("dlgYes").onclick = $("dlgNo").onclick = null; resolve(v); };
+    $("dlgYes").onclick = () => done(true);
+    $("dlgNo").onclick = () => done(false);
+    dlg.oncancel = () => done(false);
+    dlg.showModal();
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Main download pipeline
+ * ------------------------------------------------------------------ */
+async function onStart() {
+  showError("");
+  if (typeof JSZip === "undefined") {
+    showError("JSZip library failed to load (are you offline?). Reload the page with an internet connection.");
+    return;
+  }
+  let s;
+  try { s = readSettings(); } catch (e) { showError(e.message); return; }
+  persistKey(s.apiKey);
+
+  setBusy(true);
+  let pv;
+  try {
+    pv = await ensurePreview(s);
+    updatePreviewStats(s, pv);
+  } catch (e) {
+    showError(e.message || String(e));
+    log(`ERROR: ${e.message || e}`, "err");
+    setBusy(false);
+    return;
+  }
+
+  if (!pv.samples.length) { showError("Route produced no sample points."); setBusy(false); return; }
+  if (!(await confirmSettings(s, pv))) { setBusy(false); return; }
+
+  // Reset results
+  cancelRequested = false;
+  lastZip = null; $("btnZip").disabled = true;
+  $("gallery").innerHTML = ""; thumbCount = 0;
+  $("galleryNote").textContent = "Thumbnails appear here as images download.";
+  sampleCircles.forEach(c => c.setOptions({ fillColor: "#9aa0a6" }));
+
+  const result = { saved: [], skipped: 0, failed: 0, noPano: 0 };
+  const refreshStats = () => {
+    $("sSaved").textContent = result.saved.length;
+    $("sSkipped").textContent = result.skipped;
+    $("sFailed").textContent = result.failed;
+  };
+  refreshStats();
+
+  const zip = new JSZip();
+  const folder = zip.folder(s.outputDir);
+  const csv = [["filename", "pano_id", "pano_lat", "pano_lng", "side", "heading", "pitch", "fov", "sample_lat", "sample_lng"]];
+  const urlList = [];
+  let corsBlocked = false;
+
+  const { StreetViewService, StreetViewSource } = await google.maps.importLibrary("streetView");
+  const sv = new StreetViewService();
+  const seen = new Set();
+  const total = pv.samples.length;
+  const multi = s.pitches.length > 1 || s.fovs.length > 1;
+
+  log(`[3/3] Downloading images into '${s.outputDir}' …`);
+
+  async function downloadOne(pano, sample, side, heading, p, f) {
+    const suffix = multi ? `_p${p}_f${f}` : "";
+    const name = `${pano.lat.toFixed(6)}_${pano.lng.toFixed(6)}_${side}${suffix}.jpg`;
+    const params = new URLSearchParams({
+      size: `${s.width}x${s.height}`, pano: pano.id,
+      heading: heading.toFixed(2), pitch: p, fov: f, key: s.apiKey,
+    });
+    const url = `${STREETVIEW_IMAGE_URL}?${params}`;
+    const row = [name, pano.id, pano.lat, pano.lng, side, heading.toFixed(2), p, f,
+                 sample.lat.toFixed(7), sample.lon.toFixed(7)];
+
+    if (!corsBlocked) {
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) {
+          const txt = (await resp.text()).slice(0, 200);
+          result.failed++;
+          log(`  FAILED pano=${pano.id} side=${side} pitch=${p} fov=${f} → HTTP ${resp.status} ${txt}`, "err");
+          return;
+        }
+        const blob = await resp.blob();
+        folder.file(name, blob);
+        result.saved.push(name);
+        csv.push(row);
+        addThumb(URL.createObjectURL(blob), name);
+        log(`  Saved  ${name}`, "ok");
+        return;
+      } catch (e) {
+        // A TypeError from fetch() almost always means the browser blocked the response (CORS)
+        corsBlocked = true;
+        log("Browser blocked direct image download; switching to link mode " +
+            "(image URLs will be saved in image_urls.txt inside the ZIP).", "warn");
+      }
+    }
+    // Fallback: link mode
+    urlList.push(`${name}\t${url}`);
+    result.saved.push(name);
+    csv.push(row);
+    addThumb(url, name);
+    log(`  Linked ${name}`, "warn");
+  }
+
+  for (let i = 0; i < total; i++) {
+    if (cancelRequested || authFailed) break;
+    const smp = pv.samples[i];
+    const tag = `[${i + 1}/${total}]`;
+    setProgress(i, total, `${tag} Querying panorama near ${smp.lat.toFixed(6)}, ${smp.lon.toFixed(6)} …`);
+
+    let pano = null;
+    try {
+      const req = { location: { lat: smp.lat, lng: smp.lon }, radius: s.radius };
+      if (s.googleOnly && StreetViewSource && StreetViewSource.GOOGLE) req.sources = [StreetViewSource.GOOGLE];
+      const { data } = await sv.getPanorama(req);
+      pano = { id: data.location.pano, lat: data.location.latLng.lat(), lng: data.location.latLng.lng() };
+    } catch (e) {
+      const zero = e && (e.code === "ZERO_RESULTS" || /ZERO_RESULTS/.test(String(e.message)));
+      if (!zero) log(`  ${tag} Panorama lookup error: ${e.message || e}`, "warn");
+      else log(`  ${tag} No panorama near (${smp.lat.toFixed(6)}, ${smp.lon.toFixed(6)})`);
+      result.noPano++;
+      colorSample(i, "#d93025");
+      continue;
+    }
+
+    if (seen.has(pano.id)) {
+      result.skipped++;
+      colorSample(i, "#f9ab00");
+      refreshStats();
+      continue;
+    }
+    seen.add(pano.id);
+
+    const jobs = [];
+    for (const [side, offset] of Object.entries(SIDEWALK_OFFSETS)) {
+      const heading = ((smp.brg + offset) % 360 + 360) % 360;
+      for (const p of s.pitches) for (const f of s.fovs) {
+        jobs.push(downloadOne(pano, smp, side, heading, p, f));
+      }
+    }
+    await Promise.all(jobs);
+    colorSample(i, "#188038");
+    refreshStats();
+  }
+
+  // ---------------- Summary + ZIP ----------------
+  const stopped = cancelRequested ? " (cancelled)" : authFailed ? " (stopped: API key rejected)" : "";
+  log("");
+  log(`Done${stopped}. saved=${result.saved.length}, duplicate panoramas=${result.skipped}, ` +
+      `failed=${result.failed}, points without panorama=${result.noPano}`, "ok");
+
+  if (result.saved.length) {
+    folder.file("metadata.csv", csv.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n"));
+    if (urlList.length) folder.file("image_urls.txt", "filename\turl\n" + urlList.join("\n"));
+    setProgress(total, total, "Building ZIP file …");
+    try {
+      const blob = await zip.generateAsync({ type: "blob", compression: "STORE" },
+        m => setProgress(m.percent, 100, `Building ZIP file … ${m.percent.toFixed(0)}%`));
+      lastZip = { blob, name: `${s.outputDir}.zip` };
+      $("btnZip").disabled = false;
+      saveBlob(blob, lastZip.name);
+      setProgress(1, 1, `Finished${stopped}. ${result.saved.length} image(s) saved to ${lastZip.name}.`);
+    } catch (e) {
+      log(`ZIP error: ${e.message || e}`, "err");
+      setProgress(0, 1, "Failed to build ZIP.");
+    }
+  } else {
+    setProgress(1, 1, `Finished${stopped}. No images were saved.`);
+  }
+  setBusy(false);
+}
+
+/* ------------------------------------------------------------------ *
+ * Misc wiring
+ * ------------------------------------------------------------------ */
+function persistKey(key) {
+  try {
+    if ($("rememberKey").checked) localStorage.setItem("sv_api_key", key);
+    else localStorage.removeItem("sv_api_key");
+  } catch (_) { /* storage unavailable */ }
+}
+
+(function init() {
+  try {
+    const saved = localStorage.getItem("sv_api_key");
+    if (saved) { $("apiKey").value = saved; $("rememberKey").checked = true; }
+  } catch (_) {}
+
+  $("toggleKey").onclick = () => {
+    const k = $("apiKey");
+    k.type = k.type === "password" ? "text" : "password";
+    $("toggleKey").textContent = k.type === "password" ? "Show" : "Hide";
+  };
+  $("rememberKey").onchange = () => persistKey($("apiKey").value.trim());
+  $("btnPreview").onclick = onPreview;
+  $("btnStart").onclick = onStart;
+  $("btnCancel").onclick = () => { cancelRequested = true; log("Cancelling after the current point …", "warn"); };
+  $("btnZip").onclick = () => lastZip && saveBlob(lastZip.blob, lastZip.name);
+  $("settingsForm").onsubmit = e => { e.preventDefault(); onStart(); };
+})();
+</script>
+
+
+</body></html>
