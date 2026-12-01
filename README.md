@@ -1,5 +1,7 @@
 # 🛤️ Sidewalk Pavement Image Downloader
 
+🌐 View the live webpage at [svi-sidewalk-downloader](https://mugisy.github.io/svi-sidewalk-downloader/)
+
 A Python tool that automatically downloads Google Street View images focused on **sidewalk pavement surfaces** along any walking route. Instead of capturing road-facing views, the camera is deliberately aimed 90° left and right of the walking direction — isolating the footpath for research, inspection, or dataset collection.
 
 ---
