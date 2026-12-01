@@ -264,8 +264,9 @@ For a 100 m route sampled every 10 m (~10 unique panoramas), expect roughly **$0
 ---
 
 ### Custom SOLOv2 CSPNEXT_PAFPN5 training
-> 1. Clone the original mmdetection repository 
-
+> 1. Clone the original [mmdetection](https://github.com/open-mmlab/mmdetection.git) repository 
+> 2. Add "solov2_custom" to the projects folder 
+> 3. Run the various concrete and brick solov2_cspnext_pafn5.py files for training. E.g., ```python tools/train.py concrete_solov2_cspnext_pafpn5.py --amp```
 
 
 ## License
