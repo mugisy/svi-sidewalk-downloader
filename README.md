@@ -263,6 +263,11 @@ For a 100 m route sampled every 10 m (~10 unique panoramas), expect roughly **$0
 
 ---
 
+### Custom SOLOv2 CSPNEXT_PAFPN5 training
+> 1. Clone the original mmdetection repository 
+
+
+
 ## License
 
 MIT License. See `LICENSE` for details.
